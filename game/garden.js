@@ -1,15 +1,19 @@
 // garden.js — the bed grid and the plants that grow in it. Sunpatch Garden, from scratch.
-// 6 x 3 beds. Each plot holds one crop, its growth progress, moisture and
+// 4 x 3 BIG beds (Golden Hour v2): fewer, larger beds so every plant reads at
+// 300px wide. Each plot holds one crop, its growth progress, moisture and
 // fertility. Every crop is drawn recognisably at every stage: seed dots,
 // sprout leaves, growing stems, flowering buds, and the ready crop itself.
+// Rows are NOT evenly spaced: a stone path runs between row 0 and row 1,
+// where the gardener stands. ROW_YS is the top y of each row.
 
 import { CROPS, stageOf } from './crops.js';
 
-export const COLS = 6;
+export const COLS = 4;
 export const ROWS = 3;
-export const PLOT_W = 199;
-export const PLOT_H = 155;
-export const PLOT_GAP = 10;
+export const PLOT_W = 227;
+export const PLOT_H = 132;
+export const PLOT_GAP = 12;
+export const ROW_YS = [100, 272, 416];
 
 export function createGarden() {
   const plots = [];
@@ -193,19 +197,24 @@ export function drawPlant(ctx, cropId, stage, cx, cy, s, t) {
 }
 
 // Soil colour encodes moisture (research rule): dry soil is pale and dusty,
-// watered soil is dark and rich. Planted beds read darker still.
+// watered soil is dark and rich. Golden Hour: warm amber tones throughout.
 function soilColor(plot, pal) {
-  if (!plot.crop) return plot.moisture >= 25 ? pal.soil : '#8a6a45';
+  if (!plot.crop) return plot.moisture >= 25 ? pal.soil : '#a87c4e';
   const f = plot.moisture / 100;
-  const dry = [138, 106, 69];
-  const wet = [74, 47, 30];
+  const dry = [168, 124, 78];
+  const wet = [96, 58, 32];
   const c = dry.map((d, i) => Math.round(d + (wet[i] - d) * f));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
 // Draw one bed: soil, moisture bar, fertility dots, the plant, ready glow.
+// Golden Hour: a long soft shadow falls to the lower-right of every bed.
 export function drawPlot(ctx, plot, x, y, pal, t, hover) {
   const pop = plot.pop > 0 ? 1 + plot.pop * 0.15 : 1;
+  // Long soft shadow (sun low, from the upper-left).
+  roundRect(ctx, x + 12, y + 10, PLOT_W, PLOT_H, 14);
+  ctx.fillStyle = 'rgba(90,40,10,0.20)';
+  ctx.fill();
   roundRect(ctx, x, y, PLOT_W, PLOT_H, 14);
   ctx.fillStyle = pal.bed;
   ctx.fill();
@@ -255,7 +264,14 @@ export function drawPlot(ctx, plot, x, y, pal, t, hover) {
       ctx.beginPath(); ctx.arc(x + PLOT_W / 2, y + PLOT_H / 2, 52, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
-    drawPlant(ctx, plot.crop, stage, x + PLOT_W / 2, y + PLOT_H / 2 + 6, 82, t);
+    // Long plant shadow, stretched to the lower-right by the low sun.
+    if (stage >= 1) {
+      ctx.fillStyle = 'rgba(90,40,10,0.18)';
+      ctx.beginPath();
+      ctx.ellipse(x + PLOT_W / 2 + 22, y + PLOT_H / 2 + 34, 30, 7, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawPlant(ctx, plot.crop, stage, x + PLOT_W / 2, y + PLOT_H / 2 + 6, 88, t);
     ctx.restore();
     // Ready badge.
     if (stage === 4) {
