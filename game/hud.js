@@ -4,7 +4,7 @@
 // cursor. Sunpatch Garden, Golden Hour v2, written from scratch. The beds
 // stay the hero: chrome hugs the edges and never covers them.
 
-import { CROPS, CROP_ORDER, sellPrice, isStar, STAGE_NAMES } from './crops.js';
+import { CROPS, CROP_ORDER, sellPrice, isStar, STAGE_NAMES, pluralOf } from './crops.js';
 import { SEASONS, DAYS_PER_SEASON, dayInSeason, starCropOf, weatherOf, WEATHER, WEATHER_EFFECT } from './season.js';
 import { seedCount, totalHarvested, basketValue } from './inventory.js';
 import { drawPlant, countReady, countPlanted, plotStage } from './garden.js';
@@ -20,8 +20,9 @@ export const PANEL_W = 284;
 export const PANEL_Y = 68;
 export const PANEL_H = 480;
 
-// Bottom bar zones (Golden Hour v2): big gardener x 16..108, tools x 116..580,
-// seeds x 596..1046, harvest basket + End Day x 1056..1264.
+// Bottom bar zones (Golden Hour v3, 8 seed columns): big gardener x 16..108,
+// tools x 116..524, seeds x 540..1049, harvest basket + End Day x 1056..1264.
+// v3 narrows the tools (96px) so all 8 crops fit as legible seed columns.
 export const TOOLS = [
   { id: 'plant', key: '1', name: 'Plant' },
   { id: 'water', key: '2', name: 'Water' },
@@ -30,7 +31,7 @@ export const TOOLS = [
 ];
 
 export function toolRect(i) {
-  return { x: 116 + i * 116, y: BOTTOM_Y + 10, w: 108, h: 56 };
+  return { x: 116 + i * 104, y: BOTTOM_Y + 10, w: 96, h: 56 };
 }
 export function endDayRect() {
   return { x: 1020, y: BOTTOM_Y + 102, w: 160, h: 42 };
@@ -42,10 +43,14 @@ export function muteRect() {
   return { x: W - 52, y: 10, w: 40, h: 40 };
 }
 export function seedColRect(i) {
-  return { x: 596 + i * 75, y: BOTTOM_Y + 8, w: 72, h: 92 };
+  return { x: 540 + i * 64, y: BOTTOM_Y + 8, w: 61, h: 92 };
 }
 export function buyRect(i) {
-  return { x: 596 + i * 75 + 8, y: BOTTOM_Y + 78, w: 56, h: 22 };
+  return { x: 540 + i * 64 + 7, y: BOTTOM_Y + 78, w: 47, h: 22 };
+}
+// The compost bin on the stone path (drawn by main.js, clicked for its level).
+export function compostBinRect() {
+  return { x: 112, y: 232, w: 60, h: 48 };
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -310,85 +315,127 @@ export function drawGardener(ctx, x, y, scale = 1) {
   ctx.restore();
 }
 
-// The gardener IN the garden: big, standing on the stone path between the
-// bed rows, holding a LARGE watering can with a visible stream pouring onto
-// the bed below. Feet at (x, y); ~150 tall. The stream is always falling —
-// the gardener is mid-watering in every shot, so the can is unmissable.
-export function drawGardenerLarge(ctx, x, y, t) {
+// The gardener IN the garden — SMALL, standing ON the stone path between
+// the bed rows (feet at (x, y), ~48 tall). v3: the path gap is 52px tall and
+// the gardener fits INSIDE it, so it never covers a bed. It still pours:
+// the can is held out to the left and a stream of droplets arcs down onto
+// the bed below-left. Drawn shapes only (no emoji font on the render machine).
+export function drawGardenerPath(ctx, x, y, t) {
   ctx.save();
   ctx.translate(x, y);
-  // Long shadow to the lower-right (low golden-hour sun).
-  ctx.fillStyle = 'rgba(90,40,10,0.25)';
-  ctx.beginPath(); ctx.ellipse(30, 3, 62, 8, 0.08, 0, Math.PI * 2); ctx.fill();
+  // Small soft shadow on the path stones.
+  ctx.fillStyle = 'rgba(90,40,10,0.22)';
+  ctx.beginPath(); ctx.ellipse(4, 1, 18, 3, 0, 0, Math.PI * 2); ctx.fill();
   // Boots + legs (overalls).
   ctx.fillStyle = '#8a5a3b';
-  ctx.fillRect(-17, -8, 17, 8);
-  ctx.fillRect(2, -8, 17, 8);
+  ctx.fillRect(-5, -3, 5, 3);
+  ctx.fillRect(1, -3, 5, 3);
   ctx.fillStyle = '#4a7ec2';
-  ctx.fillRect(-16, -58, 14, 50);
-  ctx.fillRect(3, -58, 14, 50);
+  ctx.fillRect(-5, -18, 4, 15);
+  ctx.fillRect(1, -18, 4, 15);
   // Shirt + overalls bib.
   ctx.fillStyle = '#e85d3d';
   ctx.beginPath();
-  ctx.moveTo(-21, -108); ctx.lineTo(21, -108); ctx.lineTo(18, -56); ctx.lineTo(-18, -56);
+  ctx.moveTo(-7, -34); ctx.lineTo(7, -34); ctx.lineTo(6, -18); ctx.lineTo(-6, -18);
   ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#4a7ec2';
-  ctx.fillRect(-14, -96, 28, 42);
-  ctx.fillStyle = '#f2c230';
-  ctx.fillRect(-4, -78, 8, 8);
-  // Far arm (hanging).
-  ctx.strokeStyle = '#e85d3d'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(20, -100); ctx.lineTo(28, -74); ctx.stroke();
-  // Near arm, reaching left to the can.
-  ctx.beginPath(); ctx.moveTo(-19, -102); ctx.lineTo(-50, -90); ctx.stroke();
-  // The LARGE watering can, mirrored so the spout points down-left,
-  // tilted as if mid-pour.
+  ctx.fillRect(-4, -30, 8, 13);
+  // Near arm reaching left to the can; far arm hanging.
+  ctx.strokeStyle = '#e85d3d'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-6, -32); ctx.lineTo(-15, -28); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(6, -32); ctx.lineTo(9, -24); ctx.stroke();
+  // The watering can, held out left, tilted mid-pour.
   ctx.save();
-  ctx.translate(-80, -88);
-  ctx.rotate(-0.45);
-  ctx.scale(-1.9, 1.9);
+  ctx.translate(-22, -28);
+  ctx.rotate(-0.4);
   ctx.fillStyle = '#5b8fd6';
   ctx.beginPath();
-  ctx.moveTo(-16, -6); ctx.lineTo(14, -6); ctx.lineTo(10, 16); ctx.lineTo(-12, 16);
+  ctx.moveTo(-6, -2); ctx.lineTo(5, -2); ctx.lineTo(4, 6); ctx.lineTo(-5, 6);
   ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#2f5d8f'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.strokeStyle = '#2f5d8f'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(12, 2); ctx.lineTo(28, -6); ctx.stroke();
+  ctx.strokeStyle = '#2f5d8f'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = '#2f5d8f'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(4, 1); ctx.lineTo(10, -2); ctx.stroke();
   ctx.fillStyle = '#2f5d8f';
-  ctx.beginPath(); ctx.arc(29, -7, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#2f5d8f'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(-16, 4, 9, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(11, -2, 1.8, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  // Water stream: droplets arcing from the spout tip down onto the bed.
-  // Spout tip lands near (-128, -62) in local coords; the bed is below.
-  for (let i = 0; i < 12; i++) {
-    const p = ((t / 550 + i / 12) % 1);
-    const dx = -128 - 14 * p * p;
-    const dy = -62 + 118 * p * p;
+  // Water stream: droplets arcing from the spout tip down onto the bed below.
+  for (let i = 0; i < 8; i++) {
+    const p = ((t / 550 + i / 8) % 1);
+    const dx = -34 - 4 * p * p;
+    const dy = -24 + 46 * p * p;
     ctx.fillStyle = `rgba(127,196,242,${(0.95 - p * 0.45).toFixed(2)})`;
-    ctx.beginPath(); ctx.arc(dx, dy, 4.5 - p * 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(dx, dy, 2.2 - p * 0.6, 0, Math.PI * 2); ctx.fill();
   }
-  // Splash where the stream lands on the bed.
-  for (let i = 0; i < 4; i++) {
+  // Splash where the stream lands on the bed below.
+  for (let i = 0; i < 3; i++) {
     const tw = 0.4 + 0.5 * Math.abs(Math.sin(t / 260 + i * 1.9));
     ctx.fillStyle = `rgba(180,225,255,${tw.toFixed(2)})`;
     ctx.beginPath();
-    ctx.arc(-142 + i * 12, 56 + ((i * 7) % 5), 3.2, 0, Math.PI * 2);
+    ctx.arc(-38 + i * 5, 22 + ((i * 3) % 3), 1.8, 0, Math.PI * 2);
     ctx.fill();
   }
   // Head + straw hat + face.
   ctx.fillStyle = '#f2c9a0';
-  ctx.beginPath(); ctx.arc(0, -124, 14, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -39, 5, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#3a2e26';
-  ctx.beginPath(); ctx.arc(-5, -126, 1.8, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(5, -126, 1.8, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#3a2e26'; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.arc(0, -119, 5, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-2, -40, 0.7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(2, -40, 0.7, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#f2c230';
-  ctx.beginPath(); ctx.ellipse(0, -134, 24, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(0, -137, 13, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = '#c65a3d'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, -137, 13, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, -42, 8, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -43, 4.5, Math.PI, 0); ctx.fill();
+  ctx.restore();
+}
+
+// The compost bin on the stone path: a slatted wooden bin with the compost
+// pile inside it. The pile's height IS the level, plus a meter bar on the
+// bin's front and a "COMPOST nn%" label beside it — the level is readable
+// from across the garden. (x, y) is the bin's top-left; 60 x 48.
+export function drawCompostBin(ctx, x, y, level) {
+  const w = 60;
+  const h = 48;
+  ctx.save();
+  // Soft shadow on the path.
+  ctx.fillStyle = 'rgba(90,40,10,0.20)';
+  ctx.beginPath(); ctx.ellipse(x + w / 2 + 3, y + h - 1, w / 2, 4, 0, 0, Math.PI * 2); ctx.fill();
+  // The pile first (it rises above the slats when the bin is full).
+  const pileH = 8 + (level / 100) * 26;
+  ctx.fillStyle = '#5d3a1e';
+  ctx.beginPath();
+  ctx.moveTo(x + 4, y + h - 12);
+  ctx.quadraticCurveTo(x + w / 2, y + h - 12 - pileH, x + w - 4, y + h - 12);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7a4a28';
+  ctx.beginPath();
+  ctx.ellipse(x + w / 2 - 8, y + h - 14 - pileH * 0.55, 7, 4, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x + w / 2 + 10, y + h - 14 - pileH * 0.4, 6, 3.5, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  // Slatted wooden bin (front), open at the top.
+  ctx.fillStyle = '#8a5a3b';
+  ctx.fillRect(x, y + 14, w, h - 14);
+  ctx.fillStyle = '#a97c50';
+  for (let i = 0; i < 3; i++) {
+    ctx.fillRect(x + 2, y + 18 + i * 10, w - 4, 6);
+  }
+  ctx.fillStyle = '#7a4a28';
+  ctx.fillRect(x - 2, y + 12, 5, h - 12);
+  ctx.fillRect(x + w - 3, y + 12, 5, h - 12);
+  // Level meter on the bin's front.
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  roundRect(ctx, x + 6, y + h - 9, w - 12, 5, 2); ctx.fill();
+  ctx.fillStyle = level >= 20 ? '#8be28b' : '#e8a06a';
+  if (level > 0) {
+    roundRect(ctx, x + 6, y + h - 9, (w - 12) * level / 100, 5, 2); ctx.fill();
+  }
+  // Label + level beside the bin.
+  ctx.fillStyle = '#3a2e26';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('COMPOST', x + w + 6, y + 18);
+  ctx.fillStyle = '#5a6b52';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText(`${Math.round(level)}%`, x + w + 6, y + 34);
   ctx.restore();
 }
 
@@ -409,7 +456,7 @@ export function drawRightPanel(ctx, s, pal) {
   // icon per day, today highlighted, past days dimmed. (The duel verdict's
   // #1 gap was season tabs with dots; this replaces them.)
   ctx.fillStyle = pal.text;
-  ctx.font = 'bold 12px sans-serif';
+  ctx.font = 'bold 13px sans-serif';
   ctx.fillText('YEAR CALENDAR', x, PANEL_Y + 18);
   const abbrev = ['SPR', 'SUM', 'AUT', 'WIN'];
   SEASONS.forEach((name, si) => {
@@ -427,7 +474,7 @@ export function drawRightPanel(ctx, s, pal) {
       ctx.fill();
       if (cur) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); }
       ctx.fillStyle = cur ? '#ffffff' : past ? 'rgba(0,0,0,0.4)' : pal.text;
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(String(d + 1), cx + 20, ry + 9);
       ctx.textAlign = 'left';
@@ -446,16 +493,16 @@ export function drawRightPanel(ctx, s, pal) {
   const tomorrow = weatherOf(s.yearDay + 1);
   const after = weatherOf(s.yearDay + 2);
   ctx.fillStyle = pal.text;
-  ctx.font = 'bold 12px sans-serif';
+  ctx.font = 'bold 13px sans-serif';
   ctx.fillText('WEATHER', x, PANEL_Y + 178);
   drawWeatherIcon(ctx, today, x + 16, PANEL_Y + 202, 16);
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText(`Today: ${today}`, x + 42, PANEL_Y + 196);
-  ctx.font = '11px sans-serif';
+  ctx.font = '12px sans-serif';
   ctx.fillStyle = '#6b7a5e';
   ctx.fillText(WEATHER_EFFECT[today], x + 42, PANEL_Y + 214);
   ctx.fillStyle = pal.text;
-  ctx.font = '11px sans-serif';
+  ctx.font = '12px sans-serif';
   drawWeatherIcon(ctx, tomorrow, x + 12, PANEL_Y + 230, 10);
   ctx.fillText(`Tomorrow: ${tomorrow}`, x + 30, PANEL_Y + 230);
   drawWeatherIcon(ctx, after, x + 132, PANEL_Y + 230, 10);
@@ -469,13 +516,13 @@ export function drawRightPanel(ctx, s, pal) {
   const o = s.order;
   const done = s.inv.harvested[o.crop] || 0;
   ctx.fillStyle = pal.text;
-  ctx.font = 'bold 12px sans-serif';
+  ctx.font = 'bold 13px sans-serif';
   ctx.fillText('MARKET ORDER', x, PANEL_Y + 256);
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText(`Deliver ${o.qty} ${CROPS[o.crop].name}s`, x, PANEL_Y + 278);
+  ctx.font = 'bold 17px sans-serif';
+  ctx.fillText(`Deliver ${o.qty} ${pluralOf(o.crop)}`, x, PANEL_Y + 278);
   ctx.font = '12px sans-serif';
   ctx.fillStyle = '#6b7a5e';
-  ctx.fillText(`by Day ${o.dueDay} of ${o.dueSeason}  ·  reward +${o.reward} coins`, x, PANEL_Y + 296);
+  ctx.fillText(`by ${o.dueSeason} Day ${o.dueDay}  ·  +${o.reward} coins`, x, PANEL_Y + 296);
   // Progress bar.
   ctx.fillStyle = 'rgba(0,0,0,0.15)';
   roundRect(ctx, x, PANEL_Y + 308, w, 12, 6); ctx.fill();
@@ -496,58 +543,60 @@ export function drawRightPanel(ctx, s, pal) {
   // Star crop — one line.
   const star = starCropOf(s.season);
   ctx.fillStyle = pal.text;
-  ctx.font = 'bold 12px sans-serif';
+  ctx.font = 'bold 13px sans-serif';
   ctx.fillText('STAR CROP', x, PANEL_Y + 362);
   drawPlantIcon(ctx, star, x + 16, PANEL_Y + 384, 0);
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText(`${CROPS[star].name} pays ×2 · ${sellPrice(star, s.season)} coins`, x + 40, PANEL_Y + 384);
 
   ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-  ctx.beginPath(); ctx.moveTo(x, PANEL_Y + 398); ctx.lineTo(x + w, PANEL_Y + 398); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, PANEL_Y + 396); ctx.lineTo(x + w, PANEL_Y + 396); ctx.stroke();
 
-  // Selected bed.
+  // Selected bed — with BOTH bars: water (blue) over soil (brown), same
+  // order as on the beds themselves. The soil number is what carries
+  // between days, so it is printed, not just dotted.
   ctx.fillStyle = pal.text;
-  ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('SELECTED BED', x, PANEL_Y + 412);
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('SELECTED BED', x, PANEL_Y + 408);
   const plot = s.hoverPlot;
   if (plot) {
+    const m = Math.round(plot.moisture);
+    const f = Math.round(plot.fertility);
     if (plot.crop) {
       const stage = plotStage(plot);
       const c = CROPS[plot.crop];
-      ctx.font = 'bold 16px sans-serif';
-      ctx.fillText(`${c.name} — ${STAGE_NAMES[stage]}`, x, PANEL_Y + 434);
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText(`${c.name} — ${plot.regrowing ? 'Regrowing' : STAGE_NAMES[stage]}`, x, PANEL_Y + 428);
       ctx.font = '12px sans-serif';
       ctx.fillStyle = '#6b7a5e';
-      const daysLeft = Math.max(0, c.days - plot.progress);
-      ctx.fillText(
-        stage === 4 ? `Ready to harvest! · Moisture ${Math.round(plot.moisture)}%` : `${daysLeft}d to harvest · Moisture ${Math.round(plot.moisture)}% · ${plot.moisture < 25 ? 'needs water' : 'watered'}`,
-        x, PANEL_Y + 452,
-      );
-      // Moisture bar.
-      ctx.fillStyle = 'rgba(0,0,0,0.15)';
-      roundRect(ctx, x, PANEL_Y + 464, w, 10, 5); ctx.fill();
-      ctx.fillStyle = plot.moisture >= 25 ? '#5db8e8' : '#d98a4a';
-      roundRect(ctx, x, PANEL_Y + 464, w * plot.moisture / 100, 10, 5); ctx.fill();
+      const daysLeft = Math.max(0, (plot.cycleDays || c.days) - plot.progress);
+      const state = stage === 4 ? 'Ready!' : plot.regrowing ? `Regrows in ${daysLeft}d` : `${daysLeft}d to harvest`;
+      ctx.fillText(`${state} · Water ${m}% · Soil ${f}%`, x, PANEL_Y + 446);
     } else {
-      ctx.font = 'bold 16px sans-serif';
-      ctx.fillText('Empty bed', x, PANEL_Y + 434);
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText('Empty bed', x, PANEL_Y + 428);
       ctx.font = '12px sans-serif';
       ctx.fillStyle = '#6b7a5e';
-      ctx.fillText(`Moisture ${Math.round(plot.moisture)}% — plant a seed.`, x, PANEL_Y + 452);
-      ctx.fillStyle = 'rgba(0,0,0,0.15)';
-      roundRect(ctx, x, PANEL_Y + 464, w, 10, 5); ctx.fill();
-      ctx.fillStyle = plot.moisture >= 25 ? '#5db8e8' : '#d98a4a';
-      roundRect(ctx, x, PANEL_Y + 464, w * plot.moisture / 100, 10, 5); ctx.fill();
+      ctx.fillText(`Water ${m}% · Soil ${f}% — plant a seed.`, x, PANEL_Y + 446);
     }
+    // Water bar (blue) over soil bar (brown).
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    roundRect(ctx, x, PANEL_Y + 456, w, 8, 4); ctx.fill();
+    ctx.fillStyle = plot.moisture >= 25 ? '#5db8e8' : '#d98a4a';
+    roundRect(ctx, x, PANEL_Y + 456, w * plot.moisture / 100, 8, 4); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    roundRect(ctx, x, PANEL_Y + 468, w, 8, 4); ctx.fill();
+    ctx.fillStyle = plot.fertility >= 50 ? '#a0784a' : '#c98a3d';
+    roundRect(ctx, x, PANEL_Y + 468, w * plot.fertility / 100, 8, 4); ctx.fill();
   } else {
     const ready = countReady(s.garden);
     const dry = s.garden.plots.filter((p) => p.crop && p.moisture < 25).length;
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(`${countPlanted(s.garden)} planted · ${ready} ready · ${dry} dry`, x, PANEL_Y + 434);
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText(`${countPlanted(s.garden)} planted · ${ready} ready · ${dry} dry`, x, PANEL_Y + 428);
     ctx.font = '12px sans-serif';
     ctx.fillStyle = '#6b7a5e';
-    ctx.fillText('Hover a bed to inspect it.', x, PANEL_Y + 452);
-    ctx.fillText('Watered soil grows overnight.', x, PANEL_Y + 468);
+    ctx.fillText('Hover a bed to inspect it.', x, PANEL_Y + 446);
+    ctx.fillText(`Compost bin ${Math.round(s.compost.level)}% — harvest to fill it.`, x, PANEL_Y + 464);
   }
 }
 
@@ -588,12 +637,27 @@ export function drawBottomBar(ctx, s, pal, t) {
   ctx.font = '10px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(`${s.can.charges}/${s.can.max}`, wr.x + 74, BOTTOM_Y + 73);
+  // Mini compost-bin meter under the Compost tool (bin level, not coins).
+  const cr = toolRect(3);
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  roundRect(ctx, cr.x, BOTTOM_Y + 70, 60, 6, 3); ctx.fill();
+  ctx.fillStyle = s.compost.level >= 20 ? '#8be28b' : '#e8a06a';
+  if (s.compost.level > 0) {
+    roundRect(ctx, cr.x, BOTTOM_Y + 70, 60 * s.compost.level / 100, 6, 3); ctx.fill();
+  }
+  ctx.fillStyle = '#6b7a5e';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${Math.round(s.compost.level)}%`, cr.x + 64, BOTTOM_Y + 73);
   // Message line under the tools — starts right of the gardener's can.
   ctx.fillStyle = '#5a6b52';
   ctx.font = '13px sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(s.message, 150, BOTTOM_Y + 92);
-  // Seed columns: mini ready-crop icon + name + count + buy button.
+  // Seed columns: mini ready-crop icon + name + count + schedule + buy.
+  // 8 crops now; the schedule reads "4d/2d" for regrowing crops (first
+  // harvest 4d, then fruit again every 2d) and a gold star marks the
+  // season's star crop. Columns are 61px — names stay at 10px to fit.
   CROP_ORDER.forEach((id, i) => {
     const c = CROPS[id];
     const r = seedColRect(i);
@@ -605,14 +669,31 @@ export function drawBottomBar(ctx, s, pal, t) {
       ctx.strokeStyle = pal.accent; ctx.lineWidth = 2; ctx.stroke();
     }
     // Mini crop icon (ready stage, drawn — icons stay ≥16px at 192px shrink).
-    drawPlantIcon(ctx, id, r.x + r.w / 2, BOTTOM_Y + 38, t);
+    drawPlantIcon(ctx, id, r.x + r.w / 2, BOTTOM_Y + 36, t);
     ctx.fillStyle = pal.text;
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = 'bold 10px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(c.name, r.x + r.w / 2, BOTTOM_Y + 56);
-    ctx.font = '11px sans-serif';
+    ctx.fillText(c.name, r.x + r.w / 2, BOTTOM_Y + 54);
+    ctx.font = '10px sans-serif';
     ctx.fillStyle = '#6b7a5e';
-    ctx.fillText(`×${seedCount(s.inv, id)} · ${c.days}d${isStar(id, s.season) ? ' ★×2' : ''}`, r.x + r.w / 2, BOTTOM_Y + 70);
+    const sched = `${c.days}d${c.regrow ? `/${c.regrow}d` : ''}`;
+    ctx.fillText(`×${seedCount(s.inv, id)} · ${sched}`, r.x + r.w / 2, BOTTOM_Y + 67);
+    // Season-star marker: a small drawn gold star, top-right of the column.
+    if (isStar(id, s.season)) {
+      ctx.fillStyle = '#f2c230';
+      const sx = r.x + r.w - 9;
+      const sy = BOTTOM_Y + 14;
+      ctx.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = -Math.PI / 2 + (k / 5) * Math.PI * 2;
+        const a2 = a + Math.PI / 5;
+        const px = sx + Math.cos(a) * 5;
+        const py = sy + Math.sin(a) * 5;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        ctx.lineTo(sx + Math.cos(a2) * 2.2, sy + Math.sin(a2) * 2.2);
+      }
+      ctx.closePath(); ctx.fill();
+    }
     const b = buyRect(i);
     ctx.fillStyle = s.inv.coins >= c.seed ? '#7cc46a' : 'rgba(0,0,0,0.25)';
     roundRect(ctx, b.x, b.y, b.w, b.h, 7);
@@ -824,15 +905,16 @@ export function drawTitle(ctx, s, pal) {
   ctx.font = '17px sans-serif';
   ctx.textAlign = 'left';
   const lines = [
-    '•  Plant seeds in the beds — every crop ripens on its own schedule.',
-    '•  Watered soil grows; dry soil sleeps. Rain soaks the beds for free.',
-    '★  Each season has a star crop that sells for DOUBLE — plant now,',
-    '     or wait for the season that loves it?',
-    '•  Fill Market Orders for bonus coins — check the panel on the right.',
-    '•  Click beds to plant / water / harvest · Keys 1–4 tools · Space ends the day.',
-    '•  P pauses the game · M mutes the sound · X sells the basket.',
+    '•  Plant seeds — 8 crops, each on its own schedule.',
+    '•  Watered soil grows; dry soil sleeps. Rain soaks beds for free.',
+    '★  Each season has a star crop that sells for DOUBLE.',
+    '•  Tomato and pea regrow after harvest — pick again in 2 days.',
+    '•  Compost feeds tired soil — the bin fills as you harvest.',
+    '•  Fill Market Orders for bonus coins — see the right panel.',
+    '•  Click beds to plant / water / harvest · Keys 1–4 · Space ends day.',
+    '•  P pauses · M mutes · X sells the basket.',
   ];
-  lines.forEach((ln, i) => ctx.fillText(ln, p.x + 60, p.y + 172 + i * 30));
+  lines.forEach((ln, i) => ctx.fillText(ln, p.x + 60, p.y + 172 + i * 28));
   ctx.textAlign = 'center';
   ctx.font = 'bold 22px sans-serif';
   ctx.fillStyle = '#e8833a';

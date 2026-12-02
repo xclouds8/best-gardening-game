@@ -5,15 +5,19 @@
 // sprout leaves, growing stems, flowering buds, and the ready crop itself.
 // Rows are NOT evenly spaced: a stone path runs between row 0 and row 1,
 // where the gardener stands. ROW_YS is the top y of each row.
+// v3: the path gap is 52px tall (row 0 ends 228, row 1 starts 280) so the
+// gardener fits INSIDE it and never covers a bed. Tomato and pea REGROW:
+// after harvest they fruit again in 2 days (up to 2 extra harvests).
+// Every bed shows TWO bars: moisture (blue) and soil/fertility (brown).
 
-import { CROPS, stageOf } from './crops.js';
+import { CROPS, stageOfDays } from './crops.js';
 
 export const COLS = 4;
 export const ROWS = 3;
 export const PLOT_W = 227;
 export const PLOT_H = 132;
 export const PLOT_GAP = 12;
-export const ROW_YS = [100, 272, 416];
+export const ROW_YS = [96, 280, 424];
 
 export function createGarden() {
   const plots = [];
@@ -22,6 +26,7 @@ export function createGarden() {
       plots.push({
         col: c, row: r, crop: null, progress: 0,
         moisture: 50, fertility: 100, wateredToday: false, pop: 0,
+        cycleDays: 0, regrowing: false, regrowsLeft: 0,
       });
     }
   }
@@ -38,21 +43,46 @@ export function plantIn(plot, cropId) {
   plot.crop = cropId;
   plot.progress = 0;
   plot.pop = 1;
+  plot.cycleDays = CROPS[cropId].days;
+  plot.regrowing = false;
+  plot.regrowsLeft = CROPS[cropId].regrows || 0;
   return true;
 }
 
+// Harvest a READY crop. Regrowing crops (tomato, pea) stay in the bed and
+// fruit again after `regrow` days, up to `regrows` extra harvests; every
+// harvest still drains the soil by 20 fertility. Returns { id, regrew }.
 export function harvestFrom(plot) {
   if (!plot.crop) return null;
   const cropId = plot.crop;
+  const crop = CROPS[cropId];
+  plot.fertility = Math.max(0, plot.fertility - 20);
+  if (crop.regrow && plot.regrowsLeft > 0) {
+    plot.regrowsLeft -= 1;
+    plot.progress = 0;
+    plot.cycleDays = crop.regrow;
+    plot.regrowing = true;
+    plot.pop = 1;
+    return { id: cropId, regrew: true };
+  }
   plot.crop = null;
   plot.progress = 0;
-  plot.fertility = Math.max(0, plot.fertility - 20);
-  return cropId;
+  plot.cycleDays = 0;
+  plot.regrowing = false;
+  plot.regrowsLeft = 0;
+  return { id: cropId, regrew: false };
 }
 
 export function plotStage(plot) {
   if (!plot.crop) return -1;
-  return stageOf(CROPS[plot.crop], plot.progress);
+  const days = plot.cycleDays || CROPS[plot.crop].days;
+  if (plot.regrowing) {
+    // A cut-back plant shows as sprout -> flowering -> ready, never seeds.
+    if (plot.progress >= days) return 4;
+    if (plot.progress <= 0) return 1;
+    return 3;
+  }
+  return stageOfDays(days, plot.progress);
 }
 
 export function countReady(garden) {
@@ -181,6 +211,44 @@ export function drawPlant(ctx, cropId, stage, cx, cy, s, t) {
       ctx.beginPath(); ctx.arc(0, -s * 0.3, s * 0.18, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.35)';
       ctx.beginPath(); ctx.arc(-s * 0.26, -s * 0.11, s * 0.05, 0, Math.PI * 2); ctx.fill();
+    } else if (cropId === 'pea') {
+      // Trellised pea: crossed sticks behind the vine, pods hanging.
+      ctx.strokeStyle = '#8a5f3c'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-s * 0.3, s * 0.2); ctx.lineTo(s * 0.28, -s * 0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(s * 0.3, s * 0.2); ctx.lineTo(-s * 0.28, -s * 0.42); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-s * 0.34, -s * 0.1); ctx.lineTo(s * 0.34, -s * 0.1); ctx.stroke();
+      ctx.strokeStyle = c.leaf; ctx.lineWidth = s * 0.05;
+      ctx.beginPath(); ctx.moveTo(0, s * 0.18); ctx.lineTo(0, -s * 0.34); ctx.stroke();
+      leaf(ctx, 0, -s * 0.1, s * 0.38, -0.8, c.leaf);
+      leaf(ctx, 0, -s * 0.2, s * 0.38, 0.8, c.leaf);
+      // Hanging pods: plump green ellipses with a pale seam.
+      ctx.fillStyle = c.color;
+      for (const [px, py, rot] of [[-s * 0.16, -s * 0.08, 0.5], [s * 0.16, 0.02, -0.4], [0, -s * 0.26, 0.15]]) {
+        ctx.save();
+        ctx.translate(px, py); ctx.rotate(rot);
+        ctx.beginPath(); ctx.ellipse(0, 0, s * 0.09, s * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#a8d94e'; ctx.lineWidth = s * 0.02;
+        ctx.beginPath(); ctx.moveTo(0, -s * 0.16); ctx.lineTo(0, s * 0.16); ctx.stroke();
+        ctx.restore();
+      }
+    } else if (cropId === 'strawberry') {
+      // Three heart-shaped berries with seed dots, under a leaf canopy.
+      leaf(ctx, 0, -s * 0.3, s * 0.5, -0.7, c.leaf);
+      leaf(ctx, 0, -s * 0.3, s * 0.5, 0.7, c.leaf);
+      leaf(ctx, 0, -s * 0.34, s * 0.44, 0, c.leaf);
+      for (const [bx, by, br] of [[-s * 0.2, -s * 0.02, s * 0.17], [s * 0.2, 0.04, s * 0.17], [0, -s * 0.24, s * 0.15]]) {
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.moveTo(bx - br, by - br * 0.4);
+        ctx.quadraticCurveTo(bx - br * 1.1, by + br * 0.9, bx, by + br);
+        ctx.quadraticCurveTo(bx + br * 1.1, by + br * 0.9, bx + br, by - br * 0.4);
+        ctx.quadraticCurveTo(bx, by - br * 0.9, bx - br, by - br * 0.4);
+        ctx.fill();
+        ctx.fillStyle = '#ffd9de';
+        for (const [sx, sy] of [[-br * 0.4, 0], [br * 0.35, br * 0.3], [0, br * 0.55]]) {
+          ctx.beginPath(); ctx.arc(bx + sx, by + sy, s * 0.02, 0, Math.PI * 2); ctx.fill();
+        }
+      }
     } else if (cropId === 'pumpkin') {
       leaf(ctx, -s * 0.2, -s * 0.2, s * 0.4, -0.9, c.leaf);
       leaf(ctx, s * 0.2, -s * 0.2, s * 0.4, 0.9, c.leaf);
@@ -207,8 +275,11 @@ function soilColor(plot, pal) {
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
-// Draw one bed: soil, moisture bar, fertility dots, the plant, ready glow.
-// Golden Hour: a long soft shadow falls to the lower-right of every bed.
+// Draw one bed: soil, moisture bar, SOIL bar, fertility dots, the plant,
+// ready glow. Golden Hour: a long soft shadow falls to the lower-right.
+// Two bars at the bottom: moisture (blue) over soil/fertility (brown) —
+// the soil bar is what carries between days, and it only moves when a crop
+// is harvested or the bed is composted.
 export function drawPlot(ctx, plot, x, y, pal, t, hover) {
   const pop = plot.pop > 0 ? 1 + plot.pop * 0.15 : 1;
   // Long soft shadow (sun low, from the upper-left).
@@ -273,6 +344,16 @@ export function drawPlot(ctx, plot, x, y, pal, t, hover) {
     }
     drawPlant(ctx, plot.crop, stage, x + PLOT_W / 2, y + PLOT_H / 2 + 6, 88, t);
     ctx.restore();
+    // Regrowing tag (top-left) — this plant fruits again in 2 days.
+    if (plot.regrowing) {
+      ctx.fillStyle = '#7cc46a';
+      roundRect(ctx, x + 10, y + 10, 62, 24, 12);
+      ctx.fill();
+      ctx.fillStyle = '#1e3d1a';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('REGROW', x + 41, y + 23);
+    }
     // Ready badge.
     if (stage === 4) {
       ctx.fillStyle = '#ffe066';
@@ -289,12 +370,18 @@ export function drawPlot(ctx, plot, x, y, pal, t, hover) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('empty bed', x + PLOT_W / 2, y + PLOT_H / 2);
   }
-  // Moisture bar (blue) + fertility dots (green) along the bottom.
+  // Moisture bar (blue) above the SOIL bar (brown) along the bottom.
+  // The soil bar is the bed's long memory: it only drops on harvest and
+  // only rises with compost, so it shows soil carrying between days.
   const barW = PLOT_W - 28;
   ctx.fillStyle = 'rgba(0,0,0,0.30)';
-  roundRect(ctx, x + 14, y + PLOT_H - 26, barW, 8, 4); ctx.fill();
+  roundRect(ctx, x + 14, y + PLOT_H - 28, barW, 7, 3); ctx.fill();
   ctx.fillStyle = plot.moisture >= 25 ? '#5db8e8' : '#d98a4a';
-  roundRect(ctx, x + 14, y + PLOT_H - 26, barW * plot.moisture / 100, 8, 4); ctx.fill();
+  roundRect(ctx, x + 14, y + PLOT_H - 28, barW * plot.moisture / 100, 7, 3); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.30)';
+  roundRect(ctx, x + 14, y + PLOT_H - 16, barW, 7, 3); ctx.fill();
+  ctx.fillStyle = plot.fertility >= 50 ? '#a0784a' : '#c98a3d';
+  roundRect(ctx, x + 14, y + PLOT_H - 16, barW * plot.fertility / 100, 7, 3); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   // Drawn water droplet (no emoji font on the render machine).
   ctx.fillStyle = '#7fc4f2';

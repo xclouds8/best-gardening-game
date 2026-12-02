@@ -11,8 +11,8 @@ export function createInventory() {
     coins: 30,
     earned: 0,
     basketGold: 0,
-    seeds: { radish: 3, lettuce: 2, carrot: 2, sunflower: 1, tomato: 1, pumpkin: 1 },
-    harvested: { radish: 0, lettuce: 0, carrot: 0, sunflower: 0, tomato: 0, pumpkin: 0 },
+    seeds: { radish: 3, lettuce: 2, carrot: 2, strawberry: 2, pea: 1, sunflower: 1, tomato: 1, pumpkin: 1 },
+    harvested: { radish: 0, lettuce: 0, carrot: 0, strawberry: 0, pea: 0, sunflower: 0, tomato: 0, pumpkin: 0 },
   };
 }
 

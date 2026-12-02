@@ -10,18 +10,18 @@ A 2D gardening game for the [make.fun bounty "best-gardening-game-20261201-2200"
 
 Open `game/index.html` in a desktop browser (or `node serve.ts` and visit http://localhost:8080). No network, no build step.
 
-- **Plant** — pick a seed in the seed shop (bottom bar), click an empty bed. Every crop ripens on its own schedule: radish in 2 days, pumpkin in 5. Growth times are printed under every seed.
-- **Water** — grab the watering can (key `2`) and click a bed. Wet soil grows overnight; dry soil sleeps. Water carries to tomorrow, so a good soaking lasts. The can holds 12 pours (see the CAN meter) and refills each morning. The gardener stands in the garden with a big watering can — watch the stream fall.
-- **Harvest** — when a crop shows READY, click it with the basket (key `3`) to put it in the harvest basket.
+- **Plant** — pick a seed in the seed shop (bottom bar), click an empty bed. 8 crops, every one on its own schedule: radish in 2 days, pumpkin in 5. Growth times are printed under every seed; regrowing crops show "4d/2d" (first harvest, then fruit again).
+- **Water** — grab the watering can (key `2`) and click a bed. Wet soil grows overnight; dry soil sleeps. Water carries to tomorrow, so a good soaking lasts. The can holds 12 pours (see the CAN meter) and refills each morning. The gardener stands on the stone path with a watering can — watch the stream fall onto the bed below.
+- **Harvest** — when a crop shows READY, click it with the basket (key `3`) to put it in the harvest basket. **Tomato and pea regrow**: after the first harvest they fruit again in 2 days (up to 2 extra harvests), marked REGROW on the bed.
 - **Sell All** — the basket holds your harvest until you sell it: the **Sell All** button (or key `X`) converts the whole basket to coins at once. Star crops and rich soil pay more.
-- **Compost** — tired soil pays less. Feed it (key `4`, 3 coins) to keep yields high.
+- **Compost** — tired soil pays less. The compost bin on the stone path shows its level; harvesting fills it and every morning adds more. Feed a tired bed (key `4`, 3 coins + 20% bin) to restore its soil — the brown soil bar under each bed is what carries between days.
 - **Seasons** — four seasons, five days each. Every season has a **star crop that sells for double**: lettuce in spring, tomato in summer, pumpkin in autumn, radish in winter. Plant now, or wait for the season that loves your crop? The year calendar in the right panel shows all 20 days with a weather icon per day — today is highlighted.
 - **Weather** — the forecast in the right panel shows today and the next two days. Rain soaks every bed for free; sunny days dry the soil faster.
 - **Market Order** — the right panel carries an order (deliver 3 tomatoes by Summer day 5) that pays a +25 coin bonus when filled.
 - **End the day** — `Space` or the End Day button. Crops grow, water drains, the calendar turns.
 - **Pause** — `P` or `Esc` pauses the game (the garden waits for you).
 
-Golden Hour look: warm amber light, long soft shadows, a fenced garden with a stone path, a scarecrow and a rain barrel — the same garden in every season, always at sunset.
+Golden Hour look: warm amber light, long soft shadows, a fenced garden with a stone path, a scarecrow, a rain barrel and a compost bin — the same garden in every season, always at sunset. Every bed carries two bars: moisture (blue) over soil (brown).
 
 ## Structure
 
