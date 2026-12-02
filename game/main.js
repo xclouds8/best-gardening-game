@@ -9,6 +9,8 @@
 // over a bed); a compost bin with a visible level sits on the path; tomato
 // and pea regrow after harvest; pea + strawberry make 8 crops; every bed
 // shows a moisture bar over a soil bar, and the inspector prints Soil %.
+// v4 (layout only): slimmer 230px right panel, bigger key fonts, cover
+// staged with 3 READY beds, bigger gardener with a fatter pour.
 
 import { CROPS, CROP_ORDER, sellPrice, STAGE_NAMES, pluralOf } from './crops.js';
 import {
@@ -404,8 +406,10 @@ function stageShot(shot) {
   if (shot === 'cover') {
     // Summer, day 3: every growth stage visible at once, gardener watering
     // a READY tomato, full HUD (calendar + weather + market order + seeds).
-    // v3: soil bars differ per bed, the compost bin reads 65%, a pea is
-    // REGROWING (green tag), pea + strawberry are planted and in the seed bar.
+    // v4: only 3 of 12 beds READY — the rest show seed / sprout / growing /
+    // flowering, so the garden reads as growing, not harvested. The
+    // inspector stays OFF (hoverPlot null): the slim panel shows the garden
+    // summary, and the watering-can cursor hovers the READY tomato.
     s.yearDay = 7;
     s.season = 'Summer';
     s.tool = 'water';
@@ -415,8 +419,8 @@ function stageShot(shot) {
     s.inv.coins = 86; s.inv.earned = 74; s.inv.basketGold = 90;
     s.inv.seeds = { radish: 4, lettuce: 3, carrot: 2, strawberry: 2, pea: 1, sunflower: 2, tomato: 1, pumpkin: 1 };
     s.inv.harvested = { radish: 3, lettuce: 2, carrot: 1, strawberry: 0, pea: 0, sunflower: 0, tomato: 1, pumpkin: 0 };
-    stagePlot(0, 0, 'radish', 2, 80, 100);
-    stagePlot(1, 0, 'lettuce', 2, 65, 90);
+    stagePlot(0, 0, 'radish', 1, 80, 100);
+    stagePlot(1, 0, 'lettuce', 0, 65, 90);
     stagePlot(2, 0, 'pea', 3, 40, 80);
     stagePlot(3, 0, 'tomato', 4, 85, 95);
     stagePlot(0, 1, 'strawberry', 1, 30, 75);
@@ -424,13 +428,13 @@ function stageShot(shot) {
     stagePlot(2, 1, 'tomato', 4, 70, 85);
     stagePlot(3, 1, 'pumpkin', 3, 65, 80);
     stagePlot(0, 2, 'pumpkin', 5, 80, 95);
-    stagePlot(1, 2, 'carrot', 3, 85, 100);
-    stagePlot(2, 2, 'sunflower', 4, 75, 90);
+    stagePlot(1, 2, 'carrot', 2, 85, 100);
+    stagePlot(2, 2, 'sunflower', 3, 75, 90);
     stagePlot(3, 2, 'pea', 1, 20, 60, { regrowing: true, cycleDays: 2, regrowsLeft: 1 });
     const p = plotXY(2, 1);
     s.mouse.x = p.x + PLOT_W / 2;
     s.mouse.y = p.y + PLOT_H / 2;
-    s.hoverPlot = plotAt(s.garden, 2, 1);
+    s.hoverPlot = null;
     s.message = 'Water the beds, harvest what is READY.';
   } else if (shot === 'harvest') {
     // Autumn, day 4: beds full of READY crops, basket full.
@@ -513,7 +517,7 @@ function drawBackground(ctx, pal, now) {
   hud.drawStonePath(ctx, hud.GARDEN_X, hud.PANEL_X - 16, 228, 280);
   // Scarecrow at the left end of the path, rain barrel at the right end.
   hud.drawScarecrow(ctx, 64, 280);
-  hud.drawRainBarrel(ctx, 906, 236, 46, 44);
+  hud.drawRainBarrel(ctx, 952, 236, 46, 44);
   // Compost bin on the path, left end, with its level on show.
   hud.drawCompostBin(ctx, COMPOST_X, COMPOST_Y, s.compost.level);
 }
@@ -536,10 +540,9 @@ function render(now) {
       drawPlot(ctx, plot, p.x, p.y, pal, now, s.hoverPlot === plot);
     }
   }
-  // The gardener, IN the garden, mid-watering on the stone path — small
-  // enough to fit the path gap, so no bed is ever covered. The stream
-  // falls onto the bed below-left.
-  hud.drawGardenerPath(ctx, GARDENER_X, GARDENER_Y, now);
+  // The gardener, IN the garden, mid-watering on the stone path — v4 scale
+  // 1.2 (head just under row 0), big can, fat pour onto the bed below-left.
+  hud.drawGardenerPath(ctx, GARDENER_X, GARDENER_Y, now, 1.2);
   // Warm golden-hour wash over the whole scene.
   const wash = ctx.createLinearGradient(0, 0, hud.W, hud.H);
   wash.addColorStop(0, 'rgba(255,180,80,0.10)');
