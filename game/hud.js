@@ -541,14 +541,15 @@ export function drawRightPanel(ctx, s, pal) {
   ctx.strokeStyle = 'rgba(0,0,0,0.12)';
   ctx.beginPath(); ctx.moveTo(x, PANEL_Y + 350); ctx.lineTo(x + w, PANEL_Y + 350); ctx.stroke();
 
-  // Star crop — one line.
+  // Star crop — icon sits beside the header so the value line gets the
+  // full panel width ("Pumpkin ×2 · 60 coins" needs it at 17px bold).
   const star = starCropOf(s.season);
   ctx.fillStyle = pal.text;
   ctx.font = 'bold 16px sans-serif';
   ctx.fillText('STAR CROP', x, PANEL_Y + 364);
-  drawPlantIcon(ctx, star, x + 16, PANEL_Y + 386, 0);
+  drawPlantIcon(ctx, star, x + 108, PANEL_Y + 364, 0);
   ctx.font = 'bold 17px sans-serif';
-  ctx.fillText(`${CROPS[star].name} ×2 · ${sellPrice(star, s.season)} coins`, x + 40, PANEL_Y + 386);
+  ctx.fillText(`${CROPS[star].name} ×2 · ${sellPrice(star, s.season)} coins`, x, PANEL_Y + 386);
 
   ctx.strokeStyle = 'rgba(0,0,0,0.12)';
   ctx.beginPath(); ctx.moveTo(x, PANEL_Y + 398); ctx.lineTo(x + w, PANEL_Y + 398); ctx.stroke();
@@ -586,10 +587,10 @@ export function drawRightPanel(ctx, s, pal) {
     const ready = countReady(s.garden);
     const dry = s.garden.plots.filter((p) => p.crop && p.moisture < 25).length;
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(`${countPlanted(s.garden)} planted · ${ready} ready`, x, PANEL_Y + 432);
+    ctx.fillText(`${countPlanted(s.garden)} planted`, x, PANEL_Y + 432);
     ctx.font = '13px sans-serif';
     ctx.fillStyle = '#6b7a5e';
-    ctx.fillText(`${dry} bed${dry === 1 ? '' : 's'} dry`, x, PANEL_Y + 452);
+    ctx.fillText(`${ready} ready · ${dry} bed${dry === 1 ? '' : 's'} dry`, x, PANEL_Y + 452);
     ctx.fillText('Hover a bed to inspect it.', x, PANEL_Y + 470);
   }
 }
@@ -748,7 +749,7 @@ export function drawBottomBar(ctx, s, pal, t) {
   roundRect(ctx, e.x, e.y, e.w, e.h, 12);
   ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 17px sans-serif';
+  ctx.font = 'bold 15px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('End Day  (Space)', e.x + e.w / 2, e.y + e.h / 2 + 1);
 }
